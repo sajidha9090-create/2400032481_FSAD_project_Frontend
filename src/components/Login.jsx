@@ -1,3 +1,4 @@
+```jsx
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { authAPI } from "../api";
@@ -17,42 +18,87 @@ const Login = ({ onLogin }) => {
     setLoading(true);
 
     try {
-      const response = await authAPI.login({ email, password });
-      const { token, id, name, email: userEmail, role: userRole } = response.data;
+      // ✅ FIX 1: Send username instead of email
+      const response = await authAPI.login({
+        username: email,
+        password: password,
+      });
 
-      // Store token and user data
+      // ✅ DEBUG (you can remove later)
+      console.log("LOGIN RESPONSE:", response.data);
+
+      // ✅ FIX 2: Handle different backend response formats safely
+      const token = response.data.accessToken || response.data.token;
+      const id = response.data.id;
+      const name = response.data.username || response.data.name;
+      const userEmail = response.data.email;
+
+      // Role can be "ROLE_ADMIN" or "ADMIN" or array
+      const userRole =
+        response.data.roles?.[0] || response.data.role || role;
+
+      // ✅ Store in localStorage
       localStorage.setItem("token", token);
-      localStorage.setItem("user", JSON.stringify({ id, name, email: userEmail, role: userRole }));
+      localStorage.setItem(
+        "user",
+        JSON.stringify({
+          id,
+          name,
+          email: userEmail,
+          role: userRole,
+        })
+      );
+
       localStorage.setItem("userEmail", userEmail || email);
       localStorage.setItem("userName", name || "");
       localStorage.setItem("userId", id);
 
-      // Call onLogin with user's role
-      onLogin(userRole || role);
-      
-      // Role-based redirection
-      // Normalize role to uppercase for comparison
+      // ✅ Safe call
+      if (onLogin) {
+        onLogin(userRole);
+      }
+
+      // ✅ FIX 3: Handle ROLE_ prefix properly
       const normalizedRole = userRole?.toUpperCase();
-      if (normalizedRole === "ADMIN") {
+
+      if (normalizedRole?.includes("ADMIN")) {
         navigate("/admin-dashboard");
-      } else if (normalizedRole === "CITIZEN") {
-        navigate("/citizen-dashboard");
       } else {
-        navigate("/dashboard");
+        navigate("/citizen-dashboard");
       }
     } catch (err) {
       console.error("Login error:", err);
-      setError(err.response?.data?.message || "Login failed. Please check your credentials.");
+
+      // ✅ Proper error handling (no infinite loading)
+      setError(
+        err.response?.data?.message ||
+          "Login failed. Please check your credentials."
+      );
     } finally {
-      setLoading(false);
+      setLoading(false); // ✅ always stop loading
     }
   };
 
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <h2 className="auth-title">Login</h2>
-        {error && <div className="error-message" style={{ color: 'red', marginBottom: '1rem', padding: '0.5rem', backgroundColor: '#fee', borderRadius: '4px' }}>{error}</div>}
+        <h2 className="auth-title">Smart City</h2>
+
+        {error && (
+          <div
+            className="error-message"
+            style={{
+              color: "red",
+              marginBottom: "1rem",
+              padding: "0.5rem",
+              backgroundColor: "#fee",
+              borderRadius: "4px",
+            }}
+          >
+            {error}
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="auth-form">
           <label>
             Email
@@ -65,6 +111,7 @@ const Login = ({ onLogin }) => {
               disabled={loading}
             />
           </label>
+
           <label>
             Password
             <input
@@ -76,9 +123,14 @@ const Login = ({ onLogin }) => {
               disabled={loading}
             />
           </label>
+
           <label>
             Role
-            <select value={role} onChange={(e) => setRole(e.target.value)} disabled={loading}>
+            <select
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              disabled={loading}
+            >
               <option value="citizen">Citizen</option>
               <option value="admin">Admin</option>
             </select>
@@ -90,7 +142,10 @@ const Login = ({ onLogin }) => {
         </form>
 
         <p className="auth-switch">
-          Don't have an account? <Link to="/signup" className="link-btn">Sign Up</Link>
+          Don't have an account?{" "}
+          <Link to="/signup" className="link-btn">
+            Sign Up
+          </Link>
         </p>
       </div>
     </div>
@@ -98,3 +153,4 @@ const Login = ({ onLogin }) => {
 };
 
 export default Login;
+```
